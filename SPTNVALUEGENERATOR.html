@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SPT N-Value Graph Generator</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Simple focus styles for accessibility and clarity */
+        input[type="number"]:focus {
+            border-color: #3b82f6; /* Tailwind blue-500 */
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.5);
+            outline: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 p-4 md:p-8">
+    <div class="max-w-7xl mx-auto bg-white shadow-lg rounded-lg overflow-hidden">
+        <header class="bg-blue-600 text-white p-6">
+            <h1 class="text-2xl md:text-3xl font-bold text-center">SPT N-Value Graph Generator</h1>
+            <p class="text-center text-blue-100 mt-1">Enter your boring log data to plot Depth vs. N-Value</p>
+        </header>
+
+        <div class="flex flex-col lg:flex-row p-4 md:p-8 gap-6">
+
+            <!-- Data Input Section -->
+            <div class="lg:w-2/5 w-full">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4">Data Input</h2>
+                <div id="data-rows-container" class="space-y-3">
+                    <!-- Header Row -->
+                    <div class="grid grid-cols-4 gap-2 font-semibold text-sm text-gray-600 px-2">
+                        <span>Depth (m)</span>
+                        <span>1st 15cm</span>
+                        <span>2nd 15cm</span>
+                        <span>3rd 15cm</span>
+                    </div>
+                    <!-- Data rows will be injected here by JS -->
+                </div>
+                <div class="flex space-x-3 mt-4">
+                    <button id="add-row-btn" class="bg-green-500 hover:bg-green-600 text-white font-medium py-2 px-4 rounded-lg transition duration-150">
+                        Add Row
+                    </button>
+                    <button id="plot-graph-btn" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-lg transition duration-150">
+                        Update Graph
+                    </button>
+                </div>
+            </div>
+
+            <!-- Graph Section -->
+            <div class="lg:w-3/5 w-full bg-gray-50 p-4 rounded-lg shadow-inner">
+                <canvas id="sptChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let sptChart;
+        const dataRowsContainer = document.getElementById('data-rows-container');
+        const addRowBtn = document.getElementById('add-row-btn');
+        const plotGraphBtn = document.getElementById('plot-graph-btn');
+
+        // Initial data from the user's image
+        const initialData = [
+            { depth: 1.5, s1: 4, s2: 5, s3: 7 },
+            { depth: 3.0, s1: 3, s2: 4, s3: 6 },
+            { depth: 4.5, s1: 2, s2: 2, s3: 2 },
+            { depth: 6.0, s1: 4, s2: 5, s3: 5 },
+            { depth: 7.5, s1: 6, s2: 8, s3: 12 },
+            { depth: 9.0, s1: 5, s2: 11, s3: 14 },
+            { depth: 10.5, s1: 9, s2: 16, s3: 24 }
+        ];
+
+        // Function to create a new data input row
+        function createDataRow(data = { depth: '', s1: '', s2: '', s3: '' }) {
+            const rowDiv = document.createElement('div');
+            rowDiv.className = 'grid grid-cols-4 gap-2 data-row-item';
+            
+            rowDiv.innerHTML = `
+                <input type="number" step="0.1" value="${data.depth}" placeholder="Depth" class="w-full p-2 border border-gray-300 rounded-md shadow-sm">
+                <input type="number" value="${data.s1}" placeholder="1st" class="w-full p-2 border border-gray-300 rounded-md shadow-sm">
+                <input type="number" value="${data.s2}" placeholder="2nd" class="w-full p-2 border border-gray-300 rounded-md shadow-sm">
+                <input type="number" value="${data.s3}" placeholder="3rd" class="w-full p-2 border border-gray-300 rounded-md shadow-sm">
+            `;
+            dataRowsContainer.appendChild(rowDiv);
+        }
+
+        // Function to plot the graph
+        function plotGraph() {
+            const rows = dataRowsContainer.querySelectorAll('.data-row-item');
+            const labels = []; // Depths
+            const data = []; // N-Values
+
+            rows.forEach(row => {
+                const inputs = row.querySelectorAll('input[type="number"]');
+                const depth = parseFloat(inputs[0].value);
+                const s2 = parseFloat(inputs[2].value);
+                const s3 = parseFloat(inputs[3].value);
+
+                if (!isNaN(depth) && !isNaN(s2) && !isNaN(s3)) {
+                    const nValue = s2 + s3;
+                    labels.push(depth);
+                    data.push(nValue);
+                }
+            });
+
+            const ctx = document.getElementById('sptChart').getContext('2d');
+            
+            // Destroy existing chart if it exists
+            if (sptChart) {
+                sptChart.destroy();
+            }
+
+            sptChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels, // Depths go on the Y-axis, but Chart.js uses them as labels for this config
+                    datasets: [{
+                        label: 'N-Value',
+                        data: data,
+                        borderColor: 'rgb(59, 130, 246)',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        borderWidth: 2,
+                        pointBackgroundColor: 'rgb(59, 130, 246)',
+                        pointRadius: 4,
+                        fill: false,
+                        tension: 0.1 // Makes the line slightly curved
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Depth vs. N-Value',
+                            font: {
+                                size: 18
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                // Custom tooltip to show "Depth: [y], N-Value: [x]"
+                                label: function(context) {
+                                    return `N-Value: ${context.parsed.x}`;
+                                },
+                                title: function(context) {
+                                    return `Depth: ${context[0].parsed.y} m`;
+                                }
+                            }
+                        }
+                    },
+                    // This configuration swaps the axes
+                    indexAxis: 'y', 
+                    scales: {
+                        y: { // This is now the DEPTH axis
+                            title: {
+                                display: true,
+                                text: 'Depth (m)'
+                            },
+                            // This is the key part: reverse the axis so 0 is at the top
+                            reverse: true, 
+                            beginAtZero: true
+                        },
+                        x: { // This is now the N-VALUE axis
+                            title: {
+                                display: true,
+                                text: 'N-Value (Blows/30cm)'
+                            },
+                            beginAtZero: true,
+                            position: 'bottom' // Show N-Value axis at the bottom
+                        }
+                    }
+                }
+            });
+        }
+
+        // Event Listeners
+        addRowBtn.addEventListener('click', () => createDataRow());
+        plotGraphBtn.addEventListener('click', plotGraph);
+
+        // Initialize with default data and plot the initial graph
+        initialData.forEach(createDataRow);
+        plotGraph();
+
+    </script>
+</body>
+</html>
